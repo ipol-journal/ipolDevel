@@ -10,6 +10,7 @@ Always a work in progress...
 ## System documentation
 
 - [Rust DemoRunner maintainer guide](doc/system/demorunner/rust-demorunner.md)
+- [Standalone Rust DemoRunner manual (LaTeX)](doc/rust-demorunner/rust-demorunner.tex)
 
 ## How to contribute
 
