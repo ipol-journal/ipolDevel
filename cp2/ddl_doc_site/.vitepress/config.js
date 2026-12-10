@@ -10,19 +10,7 @@ export default defineConfig({
     build: {
       assetsInlineLimit: 16384, // inline assets < 16kb
       chunkSizeWarningLimit: 2000,
-      mpa: true,
-      rollupOptions: {
-        output: {
-          manualChunks(id) {
-            if (id.includes('node_modules')) {
-              return 'vendor';
-            }
-            if (id.includes('.md')) {
-              return 'pages';
-            }
-          }
-        }
-      }
+      mpa: true
     }
   },
   
