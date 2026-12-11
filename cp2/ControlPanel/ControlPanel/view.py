@@ -349,9 +349,9 @@ def ajax_add_blob_demo(request):
     title = request.POST["Title"]
     credit = request.POST["Credit"]
     demo_id = request.POST["demo_id"]
-    files = {"blob": request.FILES["Blobs"].file}
+    files = {"blob": request.FILES["Blobs"].read()}
     if "VR" in request.FILES:
-        files["blob_vr"] = request.FILES["VR"].file
+        files["blob_vr"] = request.FILES["VR"].read()
 
     response = {}
     if not user_can_edit_demo(request.user, demo_id):
@@ -364,13 +364,16 @@ def ajax_add_blob_demo(request):
         "title": title,
         "credit": credit,
     }
-    _, status_code = api_post(
+    response_api, status_code = api_post(
         f"/api/blobs/demo_blobs/{demo_id}", method="post", params=settings, files=files
     )
-    if status_code != 200:
-        return HttpResponse(json.dumps(response), "application/json")
-    else:
-        return HttpResponse(json.dumps(response), "application/json")
+    if status_code not in (200, 201):
+        return HttpResponse(
+            json.dumps({"error": response_api}),
+            "application/json",
+            status=status_code or 502,
+        )
+    return HttpResponse(json.dumps(response), "application/json")
 
 
 @login_required(login_url="login")
@@ -381,9 +384,9 @@ def ajax_add_blob_template(request):
     title = request.POST["Title"]
     credit = request.POST["Credit"]
     template_id = request.POST["TemplateSelection"]
-    files = {"blob": request.FILES["Blobs"].file}
+    files = {"blob": request.FILES["Blobs"].read()}
     if "VR" in request.FILES:
-        files["blob_vr"] = request.FILES["VR"].file
+        files["blob_vr"] = request.FILES["VR"].read()
 
     settings = {
         "blob_set": blob_set,

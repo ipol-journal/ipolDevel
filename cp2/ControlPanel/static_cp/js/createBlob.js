@@ -102,6 +102,12 @@ $(document).ready(function() {
 		});
 		Promise.allSettled(blobUploads)
 			.then(results => {
+				const failed = results.filter(r => r.status === 'rejected');
+				if (failed.length > 0) {
+					const messages = failed.map(r => r.reason?.message || 'Upload failed').join('\n');
+					alert(`Failed to upload ${failed.length} blob(s):\n${messages}`);
+					return;
+				}
 				if (template_id) {
 					window.location.href = `showTemplate?template_id=${template_id}&template_name=${template_name}`;
 				} else {
@@ -110,6 +116,7 @@ $(document).ready(function() {
 			})
 			.catch(error => {
 				console.log(error);
+				alert(`Upload failed: ${error.message || error}`);
 			});
 	}
 
@@ -136,10 +143,21 @@ $(document).ready(function() {
 			id = demo_id;
 		}
 		formData.append(destination, id);
-		return fetch(url, {
+		const response = await fetch(url, {
 			method: 'POST',
 			body: formData
 		});
+		if (!response.ok) {
+			let detail = `HTTP ${response.status}`;
+			try {
+				const data = await response.json();
+				if (data?.error) {
+					detail = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
+				}
+			} catch (_) {}
+			throw new Error(detail);
+		}
+		return response;
 	}
 
 	function clearPreview(event) {
