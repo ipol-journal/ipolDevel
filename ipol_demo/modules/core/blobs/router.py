@@ -16,6 +16,27 @@ blobsRouter = APIRouter(prefix="/blobs")
 blobs = blobs.Blobs()
 
 
+def _validate_upload_size(upload: UploadFile | None, label: str = "Blob") -> None:
+    if upload is None or settings.max_blob_size_mb <= 0:
+        return
+    max_bytes = int(settings.max_blob_size_mb * 1024 * 1024)
+    size = upload.size
+    if size is None:
+        pos = upload.file.tell()
+        upload.file.seek(0, os.SEEK_END)
+        size = upload.file.tell()
+        upload.file.seek(pos)
+    if size > max_bytes:
+        size_mb = size / (1024 * 1024)
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                f"{label} size ({size_mb:.2f} MB) exceeds maximum allowed size "
+                f"({settings.max_blob_size_mb:g} MB)"
+            ),
+        )
+
+
 @blobsRouter.get("/ping", status_code=200)
 def ping() -> dict[str, str]:
     """
@@ -44,6 +65,8 @@ def add_blob_to_demo(
     """
     Adds a new blob to a demo
     """
+    _validate_upload_size(blob, "Blob")
+    _validate_upload_size(blob_vr, "Visual representation")
     dest = {"dest": "demo", "demo_id": demo_id}
     if blobs.add_blob(blob, blob_set, pos_set, title, credit, dest, blob_vr):
         return None
@@ -68,6 +91,8 @@ def add_blob_to_template(
     """
     Adds a new blob to a template
     """
+    _validate_upload_size(blob, "Blob")
+    _validate_upload_size(blob_vr, "Visual representation")
     dest = {"dest": "template", "template_id": template_id}
 
     if blobs.add_blob(blob, blob_set, pos_set, title, credit, dest, blob_vr):
@@ -283,6 +308,7 @@ def edit_blob_from_demo(
     """
     Edit blob information in a demo
     """
+    _validate_upload_size(vr, "Visual representation")
     dest = {"dest": "demo", "demo_id": demo_id}
     if blobs.edit_blob(
         blob_set, new_blob_set, pos_set, new_pos_set, title, credit, vr, dest
@@ -310,6 +336,7 @@ def edit_blob_from_template(
     """
     Edit blob information in a template
     """
+    _validate_upload_size(vr, "Visual representation")
     dest = {"dest": "template", "id": template_id}
     if blobs.edit_blob(
         blob_set, new_blob_set, pos_set, new_pos_set, title, credit, vr, dest

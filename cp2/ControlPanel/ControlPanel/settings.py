@@ -29,6 +29,7 @@ DEBUG = True
 
 HOST_NAME = os.environ["IPOL_HOST"]
 IPOL_URL = os.environ["IPOL_URL"]
+MAX_BLOB_SIZE_MB = float(os.environ.get("MAX_BLOB_SIZE_MB", 50))
 ALLOWED_HOSTS = []
 
 ACCOUNT_EMAIL_VERIFICATION = "none"
