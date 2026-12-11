@@ -8,17 +8,31 @@ let files = new Map();
 let vrs = new Map();
 
 $(document).ready(function() {
+	function exceedsMaxBlobSize(file) {
+		const maxMb = Number(window.MAX_BLOB_SIZE_MB || 0);
+		if (maxMb > 0 && file.size > maxMb * 1024 * 1024) {
+			const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+			alert(`"${file.name}" (${sizeMb} MB) exceeds the maximum allowed size of ${maxMb} MB.`);
+			return true;
+		}
+		return false;
+	}
+
 	function handleFileSelect(event) {
 		event.stopPropagation();
 		event.preventDefault();
 		
 		let addBtn = document.querySelector('#add-blobs-btn');
+		let blobs = event.dataTransfer?.files || [...document.querySelector("#upload-input").files];
+		let validBlobs = [...blobs].filter(file => !exceedsMaxBlobSize(file));
+		if (validBlobs.length === 0) {
+			return;
+		}
+
 		addBtn.disabled = false;
 		addBtn.addEventListener("click", uploadBlobs, false);
 
-		let blobs = event.dataTransfer?.files || [...document.querySelector("#upload-input").files];
-
-		[...blobs].forEach((file, i) => {
+		validBlobs.forEach((file, i) => {
 			let reader = new FileReader();
 			let filename = file.name.substring(0, file.name.lastIndexOf("."))
 			reader.onload = (file) => {
@@ -102,6 +116,12 @@ $(document).ready(function() {
 		});
 		Promise.allSettled(blobUploads)
 			.then(results => {
+				const failed = results.filter(r => r.status === 'rejected');
+				if (failed.length > 0) {
+					const messages = failed.map(r => r.reason?.message || 'Upload failed').join('\n');
+					alert(`Failed to upload ${failed.length} blob(s):\n${messages}`);
+					return;
+				}
 				if (template_id) {
 					window.location.href = `showTemplate?template_id=${template_id}&template_name=${template_name}`;
 				} else {
@@ -110,6 +130,7 @@ $(document).ready(function() {
 			})
 			.catch(error => {
 				console.log(error);
+				alert(`Upload failed: ${error.message || error}`);
 			});
 	}
 
@@ -136,10 +157,21 @@ $(document).ready(function() {
 			id = demo_id;
 		}
 		formData.append(destination, id);
-		return fetch(url, {
+		const response = await fetch(url, {
 			method: 'POST',
 			body: formData
 		});
+		if (!response.ok) {
+			let detail = `HTTP ${response.status}`;
+			try {
+				const data = await response.json();
+				if (data?.error) {
+					detail = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
+				}
+			} catch (_) {}
+			throw new Error(detail);
+		}
+		return response;
 	}
 
 	function clearPreview(event) {
@@ -154,6 +186,9 @@ $(document).ready(function() {
 		event.preventDefault();
 		
 		let file = event.dataTransfer.files[0];
+		if (!file || exceedsMaxBlobSize(file)) {
+			return;
+		}
 		let index = event.currentTarget.id;
 		vrs.set(parseInt(index), file);
 		let reader = new FileReader();

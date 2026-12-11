@@ -18,6 +18,28 @@ from .utils import api_post, user_can_edit_demo
 logger = logging.getLogger(__name__)
 
 
+def _validate_blob_size(uploaded_file, label="Blob"):
+    max_mb = float(getattr(settings, "MAX_BLOB_SIZE_MB", 0) or 0)
+    if max_mb <= 0 or uploaded_file is None:
+        return None
+    max_bytes = int(max_mb * 1024 * 1024)
+    if uploaded_file.size > max_bytes:
+        size_mb = uploaded_file.size / (1024 * 1024)
+        return HttpResponse(
+            json.dumps(
+                {
+                    "error": (
+                        f"{label} size ({size_mb:.2f} MB) exceeds maximum allowed size "
+                        f"({max_mb:g} MB)"
+                    )
+                }
+            ),
+            "application/json",
+            status=413,
+        )
+    return None
+
+
 @login_required(login_url="login")
 def homepage(request):
     qfilter = request.GET.get("qfilter", "")
@@ -339,6 +361,7 @@ def CreateBlob(request):
             "template_id": template_id,
             "template_name": template_name,
         }
+    context["max_blob_size_mb"] = float(getattr(settings, "MAX_BLOB_SIZE_MB", 0) or 0)
     return render(request, "createBlob.html", context)
 
 
@@ -349,9 +372,18 @@ def ajax_add_blob_demo(request):
     title = request.POST["Title"]
     credit = request.POST["Credit"]
     demo_id = request.POST["demo_id"]
-    files = {"blob": request.FILES["Blobs"].file}
-    if "VR" in request.FILES:
-        files["blob_vr"] = request.FILES["VR"].file
+    blob_upload = request.FILES["Blobs"]
+    vr_upload = request.FILES.get("VR")
+
+    error_response = _validate_blob_size(blob_upload, "Blob") or _validate_blob_size(
+        vr_upload, "Visual representation"
+    )
+    if error_response is not None:
+        return error_response
+
+    files = {"blob": blob_upload.read()}
+    if vr_upload is not None:
+        files["blob_vr"] = vr_upload.read()
 
     response = {}
     if not user_can_edit_demo(request.user, demo_id):
@@ -364,13 +396,16 @@ def ajax_add_blob_demo(request):
         "title": title,
         "credit": credit,
     }
-    _, status_code = api_post(
+    response_api, status_code = api_post(
         f"/api/blobs/demo_blobs/{demo_id}", method="post", params=settings, files=files
     )
-    if status_code != 200:
-        return HttpResponse(json.dumps(response), "application/json")
-    else:
-        return HttpResponse(json.dumps(response), "application/json")
+    if status_code not in (200, 201):
+        return HttpResponse(
+            json.dumps({"error": response_api}),
+            "application/json",
+            status=status_code or 502,
+        )
+    return HttpResponse(json.dumps(response), "application/json")
 
 
 @login_required(login_url="login")
@@ -381,9 +416,18 @@ def ajax_add_blob_template(request):
     title = request.POST["Title"]
     credit = request.POST["Credit"]
     template_id = request.POST["TemplateSelection"]
-    files = {"blob": request.FILES["Blobs"].file}
-    if "VR" in request.FILES:
-        files["blob_vr"] = request.FILES["VR"].file
+    blob_upload = request.FILES["Blobs"]
+    vr_upload = request.FILES.get("VR")
+
+    error_response = _validate_blob_size(blob_upload, "Blob") or _validate_blob_size(
+        vr_upload, "Visual representation"
+    )
+    if error_response is not None:
+        return error_response
+
+    files = {"blob": blob_upload.read()}
+    if vr_upload is not None:
+        files["blob_vr"] = vr_upload.read()
 
     settings = {
         "blob_set": blob_set,
@@ -391,12 +435,18 @@ def ajax_add_blob_template(request):
         "title": title,
         "credit": credit,
     }
-    response_api, _ = api_post(
+    response_api, status_code = api_post(
         f"/api/blobs/template_blobs/{template_id}",
         method="post",
         params=settings,
         files=files,
     )
+    if status_code not in (200, 201):
+        return HttpResponse(
+            json.dumps({"error": response_api}),
+            "application/json",
+            status=status_code or 502,
+        )
     return HttpResponse(json.dumps(response_api), "application/json")
 
 
@@ -469,7 +519,11 @@ def ajax_edit_blob_template(request):
     template_id = request.POST["template_id"]
     files = {}
     if "VR" in request.FILES:
-        files["vr"] = request.FILES["VR"].file
+        vr_upload = request.FILES["VR"]
+        error_response = _validate_blob_size(vr_upload, "Visual representation")
+        if error_response is not None:
+            return error_response
+        files["vr"] = vr_upload.read()
 
     response = {}
     settings = {
@@ -771,7 +825,11 @@ def ajax_edit_blob_demo(request):
     demo_id = request.POST["demo_id"]
     files = {}
     if "VR" in request.FILES:
-        files["vr"] = request.FILES["VR"].file
+        vr_upload = request.FILES["VR"]
+        error_response = _validate_blob_size(vr_upload, "Visual representation")
+        if error_response is not None:
+            return error_response
+        files["vr"] = vr_upload.read()
     if user_can_edit_demo(request.user, demo_id):
         settings = {
             "demo_id": demo_id,
