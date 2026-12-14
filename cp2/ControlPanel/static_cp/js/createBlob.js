@@ -8,11 +8,17 @@ let files = new Map();
 let vrs = new Map();
 
 $(document).ready(function() {
+	let isUploading = false;
+	const addBtn = document.querySelector('#add-blobs-btn');
+	const progressContainer = document.getElementById('upload-progress-container');
+	const progressBar = document.getElementById('upload-progress');
+	const progressLabel = document.getElementById('upload-progress-label');
+
 	function exceedsMaxBlobSize(file) {
 		const maxMb = Number(window.MAX_BLOB_SIZE_MB || 0);
 		if (maxMb > 0 && file.size > maxMb * 1024 * 1024) {
 			const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-			alert(`"${file.name}" (${sizeMb} MB) exceeds the maximum allowed size of ${maxMb} MB.`);
+			cp2Toast(`"${file.name}" (${sizeMb} MB) exceeds the maximum allowed size of ${maxMb} MB.`, { type: 'error' });
 			return true;
 		}
 		return false;
@@ -21,8 +27,10 @@ $(document).ready(function() {
 	function handleFileSelect(event) {
 		event.stopPropagation();
 		event.preventDefault();
+		if (isUploading) {
+			return;
+		}
 		
-		let addBtn = document.querySelector('#add-blobs-btn');
 		let blobs = event.dataTransfer?.files || [...document.querySelector("#upload-input").files];
 		let validBlobs = [...blobs].filter(file => !exceedsMaxBlobSize(file));
 		if (validBlobs.length === 0) {
@@ -30,7 +38,6 @@ $(document).ready(function() {
 		}
 
 		addBtn.disabled = false;
-		addBtn.addEventListener("click", uploadBlobs, false);
 
 		validBlobs.forEach((file, i) => {
 			let reader = new FileReader();
@@ -108,19 +115,80 @@ $(document).ready(function() {
 
 	}
 	
+	function setUploadingState(uploading) {
+		isUploading = uploading;
+		addBtn.disabled = uploading;
+		addBtn.textContent = uploading ? 'Uploading...' : 'Upload';
+		uploadButton.disabled = uploading;
+		if (progressContainer) {
+			progressContainer.hidden = !uploading;
+		}
+	}
+
 	function uploadBlobs() {
+		if (isUploading) {
+			return;
+		}
 		let blobs = document.querySelectorAll('#upload-list > div');
+		if (blobs.length === 0) {
+			return;
+		}
+
+		setUploadingState(true);
+		const totalCount = blobs.length;
+		const loadedBytes = new Array(totalCount).fill(0);
+		const totalBytes = Array.from(blobs, (_, i) => {
+			const mainSize = files.get(i)?.size || 0;
+			const vrSize = vrs.get(i)?.size || 0;
+			return mainSize + vrSize;
+		});
+		let completedCount = 0;
+
+		function updateProgress() {
+			if (!progressBar || !progressLabel) {
+				return;
+			}
+			const sumLoaded = loadedBytes.reduce((a, b) => a + b, 0);
+			const sumTotal = totalBytes.reduce((a, b) => a + b, 0);
+			const percent = sumTotal > 0 ? Math.min(100, Math.round((sumLoaded / sumTotal) * 100)) : 0;
+
+			if (percent >= 100 && completedCount < totalCount) {
+				progressBar.removeAttribute('value');
+				progressLabel.textContent = `Processing on server (${completedCount} / ${totalCount})...`;
+			} else {
+				progressBar.value = percent;
+				progressLabel.textContent = `Uploading ${percent}% (${completedCount} / ${totalCount})...`;
+			}
+		}
+
+		updateProgress();
+
 		let blobUploads = [];
 		blobs.forEach((blob, i) => {
-			blobUploads[i] = sendBlobs(blob, i);
+			blobUploads[i] = sendBlobs(blob, i, (loaded, total) => {
+				loadedBytes[i] = loaded;
+				if (total > 0) {
+					totalBytes[i] = total;
+				}
+				updateProgress();
+			}).finally(() => {
+				completedCount += 1;
+				updateProgress();
+			});
 		});
+
 		Promise.allSettled(blobUploads)
 			.then(results => {
 				const failed = results.filter(r => r.status === 'rejected');
 				if (failed.length > 0) {
+					setUploadingState(false);
 					const messages = failed.map(r => r.reason?.message || 'Upload failed').join('\n');
-					alert(`Failed to upload ${failed.length} blob(s):\n${messages}`);
+					cp2Toast(`Failed to upload ${failed.length} blob(s):\n${messages}`, { type: 'error' });
 					return;
+				}
+				if (progressBar && progressLabel) {
+					progressBar.value = 100;
+					progressLabel.textContent = 'Upload complete! Redirecting...';
 				}
 				if (template_id) {
 					window.location.href = `showTemplate?template_id=${template_id}&template_name=${template_name}`;
@@ -129,12 +197,13 @@ $(document).ready(function() {
 				}
 			})
 			.catch(error => {
+				setUploadingState(false);
 				console.log(error);
-				alert(`Upload failed: ${error.message || error}`);
+				cp2Toast(`Upload failed: ${error.message || error}`, { type: 'error' });
 			});
 	}
 
-	async function sendBlobs(blob, i) {
+	function sendBlobs(blob, i, onProgress) {
 		const formData = new FormData();
 
 		formData.append('csrfmiddlewaretoken', csrftoken);
@@ -147,8 +216,10 @@ $(document).ready(function() {
 			formData.append('VR', vrs.get(i), 'vr');
 		}
 		let url = '';
+		let destination = '';
+		let id = '';
 		if (template_id) {
-			url = 'createBlob/template'
+			url = 'createBlob/template';
 			destination = 'TemplateSelection';
 			id = template_id;
 		} else {
@@ -157,21 +228,33 @@ $(document).ready(function() {
 			id = demo_id;
 		}
 		formData.append(destination, id);
-		const response = await fetch(url, {
-			method: 'POST',
-			body: formData
-		});
-		if (!response.ok) {
-			let detail = `HTTP ${response.status}`;
-			try {
-				const data = await response.json();
-				if (data?.error) {
-					detail = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
+
+		return new Promise((resolve, reject) => {
+			const xhr = new XMLHttpRequest();
+			xhr.open('POST', url, true);
+			xhr.upload.addEventListener('progress', (event) => {
+				if (event.lengthComputable && onProgress) {
+					onProgress(event.loaded, event.total);
 				}
-			} catch (_) {}
-			throw new Error(detail);
-		}
-		return response;
+			});
+			xhr.addEventListener('load', () => {
+				if (xhr.status >= 200 && xhr.status < 300) {
+					resolve(xhr);
+					return;
+				}
+				let detail = `HTTP ${xhr.status}`;
+				try {
+					const data = JSON.parse(xhr.responseText);
+					if (data?.error) {
+						detail = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
+					}
+				} catch (_) {}
+				reject(new Error(detail));
+			});
+			xhr.addEventListener('error', () => reject(new Error('Network error during upload')));
+			xhr.addEventListener('abort', () => reject(new Error('Upload aborted')));
+			xhr.send(formData);
+		});
 	}
 
 	function clearPreview(event) {
@@ -184,6 +267,9 @@ $(document).ready(function() {
 	function handleVRSelected(event) {
 		event.stopPropagation();
 		event.preventDefault();
+		if (isUploading) {
+			return;
+		}
 		
 		let file = event.dataTransfer.files[0];
 		if (!file || exceedsMaxBlobSize(file)) {
@@ -217,6 +303,7 @@ $(document).ready(function() {
 	
 	let dropZone = document.getElementById("upload-container");
 	let uploadButton = document.querySelector("#upload-input");
+	addBtn.addEventListener("click", uploadBlobs, false);
 	uploadButton.addEventListener("change", handleFileSelect, false);
 	dropZone.addEventListener("dragover", handleDragOver, false);
 	dropZone.addEventListener("drop", handleFileSelect, false);

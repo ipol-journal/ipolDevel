@@ -199,11 +199,11 @@ $('.editor > button').click(function() {
 			if (data.status == 'OK') {
 				$(`#editor-${editor_id}`).remove();
 			} else {
-				alert(`Editor could not be removed. ${data.message}`)
+				cp2Toast(`Editor could not be removed. ${data.message}`, { type: 'error' });
 			}
 		},
 		error: function(error) {
-			alert(`Editor could not be removed. ${error}`)
+			cp2Toast(`Editor could not be removed. ${error}`, { type: 'error' });
 		}
 	});
 })
@@ -248,11 +248,11 @@ async function getDemoState() {
 	document.querySelector(`option[value=${demoMetadata.state}]`).selected = true;
 }
 
-function deleteDemo() {
+async function deleteDemo() {
+	if (!(await cp2Confirm('This will permanently delete the current demo, are you sure?', { title: 'Delete demo', confirmText: 'Delete' }))) {
+		return;
+	}
 	$.ajax({
-		beforeSend: function() {
-			return confirm('This will permanently delete the current demo, are you sure?');
-		},
 		data: ({
 			demo_id: demo_id,
 			csrfmiddlewaretoken: csrftoken,

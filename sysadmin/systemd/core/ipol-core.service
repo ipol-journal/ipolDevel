@@ -8,6 +8,7 @@ WorkingDirectory=/home/ipol/ipolDevel/ipol_demo/modules/core/
 Environment=IPOL_HOST=ipolcore.ipol.im
 Environment=IPOL_URL=https://ipolcore.ipol.im
 Environment=env=production
+Environment=MAX_BLOB_SIZE_MB=50
 RestartSec=10
 Restart=always
 SyslogIdentifier=ipol-core

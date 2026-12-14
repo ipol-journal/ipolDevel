@@ -2,7 +2,10 @@
 {% block header %}
     {% include "header.html" %}
 {% endblock %} {% block content %}
-<h1>Manage Blobs for demo <span id="demo_id"></span> </h1>
+<div class="blobs-page-header">
+    <h1>Manage Blobs for demo <span id="demo_id">{{ demo_id }}</span></h1>
+    <a href="showDemo?demo_id={{demo_id}}" class="btn btn-back">&larr; Return to the editor</a>
+</div>
 
 <div class="head">
     <h2>Demo blobsets</h2>
@@ -33,6 +36,8 @@
         </div>
         <p class="set-title">{{ set.name }}</p>
     </div>
+    {% empty %}
+    <p class="empty-state">No blobs uploaded for this demo yet.</p>
     {% endfor %}
 </div>
 <div class="template-usage">
@@ -56,8 +61,6 @@
         {% endfor %}
     </div>
 </div>
-
-<a href="showDemo?demo_id={{demo_id}}" class="btn">Return to the editor</a>
 
 <script type="text/javascript" src="/cp2/static/js/showBlobsDemo.js"></script>
 {% endblock %}

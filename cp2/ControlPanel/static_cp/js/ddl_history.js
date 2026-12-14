@@ -21,12 +21,12 @@ Array.from(buttons).forEach(function(button) {
     button.addEventListener('click', showDDL);
   });
 
-function saveDDL() {
+async function saveDDL() {
+    if (!(await cp2Confirm('This will overwrite the current DDL for this demo, are you sure?', { title: 'Restore DDL', confirmText: 'Restore' }))) {
+        return;
+    }
     const ddl = aceEditor.getValue();
     $.ajax({
-        beforeSend: function() {
-            confirm('This will overwrite the current DDL for this demo, are you sure?');
-        },
         data: ({
             demo_id: demo_id,
             ddl: ddl,
