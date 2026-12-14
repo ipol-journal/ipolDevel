@@ -207,6 +207,60 @@ class TestBlobCreationUpload:
         assert response.status_code == 200
         assert "homepage.html" in [t.name for t in response.templates]
 
+    def test_ajax_add_blob_demo_exceeds_max_size_returns_413(
+        self, auth_client, staff_user, mocked_responses, settings
+    ):
+        """Uploading a blob larger than MAX_BLOB_SIZE_MB returns 413 without calling API."""
+        auth_client.force_login(staff_user)
+        settings.MAX_BLOB_SIZE_MB = 0.0001  # ~104 bytes
+
+        oversized_file = SimpleUploadedFile(
+            "big.png", b"x" * 1024, content_type="image/png"
+        )
+        response = auth_client.post(
+            "/cp2/createBlob/demo",
+            {
+                "SET": "input_images",
+                "PositionSet": "0",
+                "Title": "Big",
+                "Credit": "",
+                "demo_id": "100",
+                "Blobs": oversized_file,
+            },
+        )
+        assert response.status_code == 413
+        assert "exceeds maximum allowed size" in response.json()["error"]
+        assert len(mocked_responses.calls) == 0
+
+    def test_ajax_add_blob_demo_unlimited_when_max_size_zero(
+        self, auth_client, staff_user, mocked_responses, settings
+    ):
+        """Setting MAX_BLOB_SIZE_MB to 0 disables the upload size limit."""
+        auth_client.force_login(staff_user)
+        settings.MAX_BLOB_SIZE_MB = 0
+        host = os.environ.get("IPOL_URL", "http://localhost:8000")
+        mocked_responses.add(
+            responses.POST,
+            f"{host}/api/blobs/demo_blobs/100",
+            json={"status": "OK"},
+            status=201,
+        )
+
+        test_file = SimpleUploadedFile("big.png", b"x" * 1024, content_type="image/png")
+        response = auth_client.post(
+            "/cp2/createBlob/demo",
+            {
+                "SET": "input_images",
+                "PositionSet": "0",
+                "Title": "Big",
+                "Credit": "",
+                "demo_id": "100",
+                "Blobs": test_file,
+            },
+        )
+        assert response.status_code == 200
+        assert len(mocked_responses.calls) == 1
+
 
 # ==============================================================================
 # Blob Details & Editing Tests

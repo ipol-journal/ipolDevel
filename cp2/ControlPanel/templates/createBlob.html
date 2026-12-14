@@ -17,6 +17,9 @@
   </ul>
   <p>Then click on the upload button.</p>
   <p>When dropping multiple files, it will autofill their names.</p>
+  {% if max_blob_size_mb > 0 %}
+  <p>Maximum file size: {{ max_blob_size_mb|floatformat:-2 }} MB.</p>
+  {% endif %}
 </section>
 <div id="upload-container" class="upload-container container-centered">
     <h1>Drop your files here</h1>
@@ -29,5 +32,8 @@
   <button id="add-blobs-btn" class="btn btn-add centered" disabled>Upload</button>
 </div>
 <div id="upload-list" class="upload-list container-centered"></div>
+<script type="text/javascript">
+  window.MAX_BLOB_SIZE_MB = {{ max_blob_size_mb|default:0 }};
+</script>
 <script type="text/javascript" src="static/js/createBlob.js"></script>
 {% endblock %}

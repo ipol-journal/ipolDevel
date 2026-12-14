@@ -25,6 +25,7 @@ services:
     environment:
       - IPOL_URL=http://nginx
       - IPOL_HOST=localhost
+      - MAX_BLOB_SIZE_MB=${MAX_BLOB_SIZE_MB:-50}
     tty: true
     stdin_open: true
 
@@ -73,6 +74,7 @@ services:
     environment:
       - IPOL_URL=http://nginx
       - IPOL_HOST=localhost
+      - MAX_BLOB_SIZE_MB=${MAX_BLOB_SIZE_MB:-50}
 
 volumes:
   cp2_static:

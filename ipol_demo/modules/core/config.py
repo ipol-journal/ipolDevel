@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     blob_dir: str = "staticData/blobs/blob_directory"
     thumb_dir: str = "staticData/blobs/thumbnail"
     vr_dir: str = "staticData/blobs/visrep"
+    max_blob_size_mb: float = 50.0
 
 
 settings = Settings()
