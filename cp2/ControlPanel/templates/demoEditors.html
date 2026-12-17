@@ -44,11 +44,11 @@
                 if (data.status == 'OK') {
                     $(`#editor-${editor_id}`).remove();
                 } else {
-                    alert(`Editor could not be removed. ${data.message}`)
+                    cp2Toast(`Editor could not be removed. ${data.message}`, { type: 'error' });
                 }
             },
             error: function(error) {
-                alert(`Editor could not be removed. ${error}`)
+                cp2Toast(`Editor could not be removed. ${error}`, { type: 'error' });
             }
         });
 })

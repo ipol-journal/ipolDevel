@@ -82,13 +82,13 @@ function show_demo_using_template(demos){
 
 
 function deleteBlob() {
-    $("button.btn-delete").click(function () {
+    $("button.btn-delete").click(async function () {
         var blobSelection = $(this).attr('name');
         var pos_set = $(this).attr('blobPos');
+        if (!(await cp2Confirm("Are you sure you want to delete this blob?", { title: "Delete blob", confirmText: "Delete" }))) {
+            return;
+        }
         $.ajax({
-            beforeSend: function(xhr, settings) {
-                return (confirm("Are you sure?"))
-                },
             data : ({
                 dest: 'template',
                 blob_set : blobSelection,
@@ -103,7 +103,7 @@ function deleteBlob() {
                 if (xhr.status === 200) {
                     document.location.href = `showTemplate?template_id=${template_id}&template_name=${template_name}`
                 } else {
-                    alert("Error to delete this Blob");
+                    cp2Toast("Error to delete this Blob", { type: 'error' });
                 }
             },
             error: function(error) {
@@ -114,12 +114,11 @@ function deleteBlob() {
 };
 
 
-$("button#deleteTemplate").click(function () {
+$("button#deleteTemplate").click(async function () {
+    if (!(await cp2Confirm("Are you sure you want to delete this template?", { title: "Delete template", confirmText: "Delete" }))) {
+        return;
+    }
     $.ajax({
-        beforeSend: function (xhr, settings) {
-            console.log('asda');
-            return (confirm("Are you sure?"))
-        },
         data : ({
             template_id : template_id,
             csrfmiddlewaretoken: csrftoken,
@@ -131,7 +130,7 @@ $("button#deleteTemplate").click(function () {
             if (xhr.status === 200) {
                 document.location.href = "templates"
             } else {
-                alert("Error to delete this template")
+                cp2Toast("Error to delete this template", { type: 'error' });
             }
         },
     });

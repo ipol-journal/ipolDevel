@@ -19,7 +19,7 @@ function add_template_to_demo(selected_template) {
                 // add_the_template();
                 window.location.reload();
             } else {
-                alert("Error when adding the template to this demo or any template selected")
+                cp2Toast("Error when adding the template to this demo or any template selected", { type: 'error' });
             }
         },
     })
@@ -41,10 +41,10 @@ $("button.unlink-template").click(function (event) {
             if (xhr.status == 204) {
                 document.location.href = `showBlobsDemo?demo_id=${demo_id}`;
             } else {
-                alert("Error when deleting this template from the demo");
+                cp2Toast("Error when deleting this template from the demo", { type: 'error' });
             }
         },
-        error: () => (alert("Error when trying to detach this template from demo"))
+        error: () => cp2Toast("Error when trying to detach this template from demo", { type: 'error' })
     })
 });
 
@@ -69,14 +69,13 @@ function update_edit_demo() {
     }); 
 };
 
-$("button.remove-blob").click(function () {
+$("button.remove-blob").click(async function () {
     var blobSelection = $(this).attr('name');
     var pos_set = $(this).attr('blobpos');
-    console.log(blobSelection, pos_set);
+    if (!(await cp2Confirm("Are you sure you want to remove this blob?", { title: "Remove blob", confirmText: "Remove" }))) {
+        return;
+    }
     $.ajax({
-        beforeSend: function(xhr, settings) {
-            return (confirm("Are you sure?"))
-            },
         data : ({
             demo_id: demo_id,
             blob_set : blobSelection,
@@ -90,7 +89,7 @@ $("button.remove-blob").click(function () {
             if (data.status === 'OK') {
                 document.location.href = `showBlobsDemo?demo_id=${demo_id}`
             } else {
-                alert("Error when deleting this Blob");
+                cp2Toast("Error when deleting this Blob", { type: 'error' });
             }
         },
     })

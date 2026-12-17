@@ -31,6 +31,10 @@
 <div id="" class="container-centered content-center">
   <button id="add-blobs-btn" class="btn btn-add centered" disabled>Upload</button>
 </div>
+<div id="upload-progress-container" class="upload-progress-container container-centered" hidden>
+  <label for="upload-progress" id="upload-progress-label" class="upload-progress-label" role="status" aria-live="polite">Uploading...</label>
+  <progress id="upload-progress" class="upload-progress" max="100" value="0"></progress>
+</div>
 <div id="upload-list" class="upload-list container-centered"></div>
 <script type="text/javascript">
   window.MAX_BLOB_SIZE_MB = {{ max_blob_size_mb|default:0 }};

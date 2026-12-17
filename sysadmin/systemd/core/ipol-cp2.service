@@ -7,6 +7,7 @@ ExecStart=/bin/bash -c "~/.local/bin/uv run ./gunicorn_start_cp2"
 WorkingDirectory=/home/ipol/ipolDevel/cp2/
 Environment=IPOL_HOST=ipolcore.ipol.im
 Environment=IPOL_URL=https://ipolcore.ipol.im
+Environment=MAX_BLOB_SIZE_MB=50
 RestartSec=10
 Restart=always
 SyslogIdentifier=ipol-cp2

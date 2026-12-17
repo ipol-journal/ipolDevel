@@ -47,7 +47,7 @@ $(document).ready(function(){
         formData.append('Title', $('#title').val());
         formData.append('SET' , $('#set').val());
         if (isNaN($('#positionSet').val())) {
-            alert("PositionSet has to be an integer");
+            cp2Toast("PositionSet has to be an integer", { type: 'warning' });
             return;
         }
         formData.append('PositionSet', $('#positionSet').val());
@@ -80,7 +80,7 @@ $(document).ready(function(){
                         document.location.href = `showBlobsDemo?demo_id=${demo_id}`;
                     }
                 } else {
-                    alert("Error to add this Blob to the Template")
+                    cp2Toast("Error to add this Blob to the Template", { type: 'error' });
                 }
             },
         })
@@ -98,7 +98,7 @@ function update_edit_demo() {
         url: 'showDemo/ajax_user_can_edit_demo',
         success: function(data) {
             if (data.can_edit === 'NO') {
-                alert("You are not allowed to edit this blob")
+                cp2Toast("You are not allowed to edit this blob", { type: 'warning' });
                 $('#ButtonAddBlob').remove(); 
                 $('#removeVR').remove();
             }
@@ -122,14 +122,12 @@ $('#removeVRFile').click(function () {
     document.getElementById("thumbnail_vr").style = "visibility : hidden"
 })
 
-$("#removeVR").click(function(event) {
-    event.preventDefault()
+$("#removeVR").click(async function(event) {
+    event.preventDefault();
+    if (!(await cp2Confirm("Deleting visual representation will affect other demos and templates using this blob.\nAre you sure you want to continue?", { title: "Delete visual representation", confirmText: "Delete" }))) {
+        return;
+    }
     $.ajax({
-        beforeSend: function(xhr, settings) {
-            delvr = confirm(`Deleting visual representation will afect other demos and templates using this blob.\nAre you sure you want to continue?`);
-            console.log(blob_id)
-            return delvr
-        },
         data : ({
             blob_id : blob_id,
             csrfmiddlewaretoken: csrftoken,

@@ -60,7 +60,7 @@ server {
     }
 
 	location /cp2/static/ {
-		alias /home/ipol/CP2_STATIC/;
+		alias /home/ipol/ipolDevel/cp2/ControlPanel/static_cp/;
 	}
 
 	location /cp2/ {

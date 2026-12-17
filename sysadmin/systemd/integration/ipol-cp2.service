@@ -8,6 +8,7 @@ WorkingDirectory=/home/integration/ipolDevel/cp2/
 Environment=IPOL_HOST=integration.ipol.im
 Environment=IPOL_URL=https://integration.ipol.im
 Environment=CP2_PORT=10002
+Environment=MAX_BLOB_SIZE_MB=50
 RestartSec=10
 Restart=always
 SyslogIdentifier=ipol-cp2
